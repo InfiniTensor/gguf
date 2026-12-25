@@ -18,6 +18,8 @@ pub enum GGufReadError {
     Utf8(Utf8Error),
     /// 读取布尔值时遇到的错误，表示读取到的字节不是 0 或 1。
     Bool(u8),
+    /// 读取元数据类型时遇到的错误，表示读到的编号不对应任何已知类型。
+    InvalidMetaDataValueType(u32),
 }
 
 impl<'a> GGufReader<'a> {
@@ -54,6 +56,13 @@ impl<'a> GGufReader<'a> {
         Ok(unsafe { ptr.read_unaligned() })
     }
 
+    /// 读取元数据值类型，并拒绝未知的类型编号。
+    pub fn read_value_type(&mut self) -> Result<GGufMetaDataValueType, GGufReadError> {
+        let value = self.read::<u32>()?;
+        GGufMetaDataValueType::try_from(value)
+            .map_err(|_| GGufReadError::InvalidMetaDataValueType(value))
+    }
+
     /// 读取 bool 值。
     pub fn read_bool(&mut self) -> Result<bool, GGufReadError> {
         match self.read::<u8>()? {
@@ -86,7 +95,7 @@ impl<'a> GGufReader<'a> {
 
     /// 读取一个数组头部，返回元数据类型和数组长度。
     pub fn read_arr_header(&mut self) -> Result<(GGufMetaDataValueType, usize), GGufReadError> {
-        Ok((self.read()?, self.read::<u64>()? as _))
+        Ok((self.read_value_type()?, self.read::<u64>()? as _))
     }
 }
 
@@ -112,5 +121,33 @@ mod tests {
         assert!(!reader.read_bool().unwrap());
         assert!(reader.read_bool().unwrap());
         assert!(matches!(reader.read_bool(), Err(GGufReadError::Bool(2))));
+    }
+
+    #[test]
+    fn test_read_value_type() {
+        let data: &[u8] = &[12, 0, 0, 0, 32, 0, 0, 0];
+        let mut reader = GGufReader::new(data);
+        assert_eq!(
+            reader.read_value_type().unwrap(),
+            GGufMetaDataValueType::F64
+        );
+        assert!(matches!(
+            reader.read_value_type(),
+            Err(GGufReadError::InvalidMetaDataValueType(32))
+        ));
+    }
+
+    #[test]
+    fn test_read_meta_kv_rejects_invalid_value_type() {
+        let key = b"general.architecture";
+        let mut data = Vec::new();
+        data.extend_from_slice(&(key.len() as u64).to_le_bytes());
+        data.extend_from_slice(key);
+        data.extend_from_slice(&32u32.to_le_bytes());
+        let mut reader = GGufReader::new(&data);
+        assert!(matches!(
+            reader.read_meta_kv(),
+            Err(GGufReadError::InvalidMetaDataValueType(32))
+        ));
     }
 }

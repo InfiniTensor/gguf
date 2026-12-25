@@ -13,7 +13,7 @@ impl<'a> GGufReader<'a> {
         let data = self.remaining();
 
         let _k = self.read_str()?;
-        let ty = self.read()?;
+        let ty = self.read_value_type()?;
         self.read_meta_value(ty, 1)?;
 
         let data = &data[..data.len() - self.remaining().len()];
@@ -98,7 +98,7 @@ impl<'a> GGufMetaKV<'a> {
     /// 读取整数类型的值。
     pub fn read_integer(&self) -> isize {
         let mut reader = self.reader();
-        let ty = reader.skip_str().unwrap().read::<Ty>().unwrap();
+        let ty = reader.skip_str().unwrap().read_value_type().unwrap();
         match ty {
             Ty::Bool | Ty::U8 => reader.read::<u8>().unwrap().into(),
             Ty::I8 => reader.read::<i8>().unwrap().into(),
@@ -115,7 +115,7 @@ impl<'a> GGufMetaKV<'a> {
     /// 读取无符号整数类型的值。
     pub fn read_unsigned(&self) -> usize {
         let mut reader = self.reader();
-        let ty = reader.skip_str().unwrap().read::<Ty>().unwrap();
+        let ty = reader.skip_str().unwrap().read_value_type().unwrap();
         match ty {
             Ty::Bool | Ty::U8 => reader.read::<u8>().unwrap().into(),
             Ty::U16 => reader.read::<u16>().unwrap().into(),
