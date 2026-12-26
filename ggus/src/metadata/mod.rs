@@ -14,7 +14,7 @@ pub const DEFAULT_ALIGNMENT: usize = 32;
 /// 表示对齐方式的键。
 pub const GENERAL_ALIGNMENT: &str = "general.alignment";
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(num_enum::TryFromPrimitive, Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(u32)]
 pub enum GGufMetaDataValueType {
     /// 8 位无符号整数。
