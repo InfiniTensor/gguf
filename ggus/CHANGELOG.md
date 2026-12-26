@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Validate metadata and array element type tags before decoding them.
+
+### Changed
+
+- **Breaking:** `GGufReadError` now includes `InvalidMetaDataValueType(u32)`.
+  Downstream exhaustive matches must add a branch for this variant. The payload
+  is the unrecognized type tag, not the byte offset.
+
 ## [0.5.1] - 2025-06-05
 
 ### Changed

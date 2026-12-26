@@ -10,6 +10,23 @@ use std::{
 pub struct GGufReader<'a>(&'a [u8]);
 
 /// [`GGufReadError`] 定义 GGUF 读取器可能遇到的错误。
+///
+/// 穷举匹配时，还需处理未知的元数据类型编号：
+///
+/// ```
+/// use ggus::GGufReadError;
+///
+/// fn describe(error: GGufReadError) -> String {
+///     match error {
+///         GGufReadError::Eos => "unexpected end of input".into(),
+///         GGufReadError::Utf8(err) => err.to_string(),
+///         GGufReadError::Bool(value) => format!("invalid boolean: {value}"),
+///         GGufReadError::InvalidMetaDataValueType(tag) => format!("unknown type: {tag}"),
+///     }
+/// }
+///
+/// assert_eq!(describe(GGufReadError::InvalidMetaDataValueType(32)), "unknown type: 32");
+/// ```
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum GGufReadError {
     /// 读取过程中遇到的错误。
