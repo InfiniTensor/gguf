@@ -88,7 +88,8 @@ impl<'a> TryFrom<&'a str> for GGufFileName<'a> {
             Type::Default
         };
 
-        let Some((head, encoding)) = name.rsplit_once('-') else {
+        // 只有匹配到规模标签后才能确定编码和版本，否则保留完整的基础名称。
+        let Some((mut head, encoding)) = name.rsplit_once('-') else {
             return Ok(Self {
                 base_name: name.into(),
                 size_label: None,
@@ -99,16 +100,15 @@ impl<'a> TryFrom<&'a str> for GGufFileName<'a> {
                 shard,
             });
         };
-        name = head;
 
-        let version = pattern::VERSION.captures(name).map(|capture| {
+        let version = pattern::VERSION.captures(head).map(|capture| {
             let (full, [major, minor]) = capture.extract();
-            name = &name[..name.len() - full.len()];
+            head = &head[..head.len() - full.len()];
             Version::new(major.parse().unwrap(), minor.parse().unwrap())
         });
 
-        if let Some(capture) = pattern::NAME.captures(name) {
-            let base_name = &name[..name.len() - capture.get(0).unwrap().len()];
+        if let Some(capture) = pattern::NAME.captures(head) {
+            let base_name = &head[..head.len() - capture.get(0).unwrap().len()];
             let e = capture.get(1).map_or(1, |m| {
                 m.as_str().strip_suffix('x').unwrap().parse().unwrap()
             });
@@ -285,7 +285,7 @@ impl fmt::Display for GGufFileName<'_> {
 #[test]
 fn test_name() {
     fn check(name: &str) {
-        println!("{name} -> {}", GGufFileName::try_from(name).unwrap())
+        assert_eq!(GGufFileName::try_from(name).unwrap().to_string(), name);
     }
 
     check("mmproj.gguf");
@@ -295,6 +295,29 @@ fn test_name() {
     check("TinyLlama-1.1B-Chat-v1.0-Q8_0.gguf");
     check("MiniCPM3-1B-sft-v0.0-F16.gguf");
     check("MiniCPM-V-Clip-1B-v2.6-F16.gguf");
+}
+
+#[test]
+fn test_name_with_version_and_encoding() {
+    let name = GGufFileName::try_from("TinyLlama-1.1B-Chat-v1.0-Q8_0.gguf").unwrap();
+    assert_eq!(name.base_name, "TinyLlama");
+    assert_eq!(name.size_label.unwrap().to_string(), "1.1B");
+    assert_eq!(name.fine_tune, "Chat");
+    assert_eq!(name.version, Some(Version::new(1, 0)));
+    assert_eq!(name.encoding.as_deref(), Some("Q8_0"));
+}
+
+#[test]
+fn test_hyphenated_name_without_size_label() {
+    let name = GGufFileName::try_from("my-model-v1.0-F16-LoRA.gguf").unwrap();
+    assert_eq!(name.base_name, "my-model-v1.0-F16");
+    assert!(name.version.is_none());
+    assert!(name.encoding.is_none());
+    assert_eq!(name.to_string(), "my-model-v1.0-F16-LoRA.gguf");
+
+    let first = GGufFileName::try_from("test-cases-00001-of-00002.gguf").unwrap();
+    let other = GGufFileName::try_from("test-weights-00002-of-00002.gguf").unwrap();
+    assert!(GGufFileName::merge_shards(&[first, other]).is_none());
 }
 
 #[test]
